@@ -42,13 +42,13 @@ export default function ApplyModal({ job, user, open, onClose, onApplied }) {
           <span className="mb-2 block text-sm font-medium">Resume (PDF)</span>
           <div className="space-y-2">
             {saved && (
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 has-checked:border-brand has-checked:bg-brand-soft">
                 <input type="radio" checked={useSaved} onChange={() => setUseSaved(true)} />
                 <FileText className="h-5 w-5 text-brand" />
                 <span className="min-w-0 flex-1 truncate text-sm">{user.profile.resumeOriginalName || 'Saved resume'} <span className="text-muted">(from your profile)</span></span>
               </label>
             )}
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line p-3 has-checked:border-brand has-checked:bg-brand-soft">
               <input type="radio" checked={!useSaved} onChange={() => { setUseSaved(false); if (!file) input.current?.click(); }} />
               <Upload className="h-5 w-5 text-brand" />
               <span className="min-w-0 flex-1 truncate text-sm">{file ? file.name : 'Upload a different PDF'}</span>

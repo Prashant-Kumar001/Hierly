@@ -21,17 +21,12 @@ export const env = {
   JWT_ACCESS_EXPIRES: e.JWT_ACCESS_EXPIRES || '15m',
   JWT_REFRESH_EXPIRES: e.JWT_REFRESH_EXPIRES || '7d',
   COOKIE_SAMESITE: e.COOKIE_SAMESITE || 'lax',
+  BREVO_SENDER_EMAIL: e.BREVO_SENDER_EMAIL,
+  BREVO_API_KEY: e.BREVO_API_KEY,
   CLOUDINARY: {
     cloud_name: e.CLOUDINARY_CLOUD_NAME,
     api_key: e.CLOUDINARY_API_KEY,
     api_secret: e.CLOUDINARY_API_SECRET,
-  },
-  SMTP: {
-    host: e.SMTP_HOST,
-    port: Number(e.SMTP_PORT) || 587,
-    secure: e.SMTP_SECURE === 'true',
-    user: e.SMTP_USER,
-    pass: e.SMTP_PASS,
   },
   EMAIL_FROM: e.EMAIL_FROM || 'Hirely <no-reply@hirely.app>',
 };
