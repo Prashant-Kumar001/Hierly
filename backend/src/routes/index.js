@@ -1,0 +1,23 @@
+import { Router } from 'express';
+import auth from './auth.routes.js';
+import users from './user.routes.js';
+import companies from './company.routes.js';
+import jobs from './job.routes.js';
+import applications from './application.routes.js';
+import notifications from './notification.routes.js';
+import analytics from './analytics.routes.js';
+import admin from './admin.routes.js';
+import messages from './message.routes.js';
+
+const r = Router();
+r.get('/health', (_req, res) => res.json({ success: true, status: 'ok', time: new Date().toISOString() }));
+r.use('/auth', auth);
+r.use('/users', users);
+r.use('/companies', companies);
+r.use('/jobs', jobs);
+r.use('/applications', applications);
+r.use('/notifications', notifications);
+r.use('/analytics', analytics);
+r.use('/messages', messages);
+r.use('/admin', admin);
+export default r;

@@ -1,0 +1,20 @@
+import { Router } from 'express';
+import * as c from '../controllers/admin.controller.js';
+import { protect } from '../middleware/auth.js';
+import { authorize } from '../middleware/role.js';
+import { validate } from '../middleware/validate.js';
+import { common, idParam } from '../validators/index.js';
+
+const r = Router();
+r.use(protect, authorize('admin'));
+r.get('/stats', c.stats);
+r.get('/companies', validate({ query: common.adminCompanies }), c.listCompanies);
+r.patch('/companies/:id/verify', validate({ params: idParam, body: common.verifyCompany }), c.verifyCompany);
+r.get('/users', validate({ query: common.adminUsers }), c.listUsers);
+r.patch('/users/:id/block', validate({ params: idParam, body: common.block }), c.setUserBlocked);
+r.get('/jobs', validate({ query: common.adminJobs }), c.listJobs);
+r.patch('/jobs/:id/dismiss-flag', validate({ params: idParam }), c.dismissFlag);
+r.delete('/jobs/:id', validate({ params: idParam }), c.removeJob);
+r.get('/audit', validate({ query: common.audit }), c.listAudit);
+r.post('/announcements', validate({ body: common.announce }), c.announce);
+export default r;

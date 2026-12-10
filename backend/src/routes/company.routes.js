@@ -1,0 +1,20 @@
+import { Router } from 'express';
+import * as c from '../controllers/company.controller.js';
+import { optionalAuth, protect } from '../middleware/auth.js';
+import { authorize } from '../middleware/role.js';
+import { uploadImage } from '../middleware/upload.js';
+import { validate } from '../middleware/validate.js';
+import { company as v, idParam } from '../validators/index.js';
+
+const r = Router();
+r.get('/', c.listCompanies);
+r.get('/followed/me', protect, authorize('jobseeker'), c.followedCompanies);
+r.post('/:id/follow', protect, authorize('jobseeker'), validate({ params: idParam }), c.toggleFollow);
+r.post('/', protect, authorize('recruiter'), validate({ body: v.create }), c.createCompany);
+r.get('/mine', protect, authorize('recruiter'), c.getMyCompany);
+r.put('/mine', protect, authorize('recruiter'), validate({ body: v.create.partial() }), c.updateMyCompany);
+r.post('/mine/logo', protect, authorize('recruiter'), uploadImage.single('logo'), c.uploadLogo);
+r.post('/mine/recruiters', protect, authorize('recruiter'), validate({ body: v.addRecruiter }), c.addRecruiter);
+r.delete('/mine/recruiters/:id', protect, authorize('recruiter'), validate({ params: idParam }), c.removeRecruiter);
+r.get('/:id', optionalAuth, validate({ params: idParam }), c.getCompany);
+export default r;
