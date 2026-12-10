@@ -9,6 +9,9 @@
     "seed:admin": "node src/scripts/seedAdmin.js",
     "seed:data": "node src/scripts/seedData.js"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cloudinary": "^2.2.0",
