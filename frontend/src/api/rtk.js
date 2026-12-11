@@ -214,6 +214,7 @@ export const api = createApi({
         method: "POST",
         body: { reason },
       })),
+      homeStats: q(() => "/jobs/stats/overview", ["Jobs"]),
       salaryInsights: q((p) => ({
         url: "/jobs/insights/salary",
         params: clean(p),
@@ -330,6 +331,7 @@ export const api = createApi({
 
       // ---------- messages ----------
       threads: q(() => "/messages/threads", ["Threads"]),
+      // Opening a thread marks it read on the server, so refresh the unread badge and the thread list afterwards
       thread: q(
         (id) => `/messages/application/${id}`,
         (r, e, id) => [{ type: "Thread", id }],
@@ -489,6 +491,7 @@ export const {
   useToggleSaveMutation,
   useReportJobMutation,
   useSalaryInsightsQuery,
+  useHomeStatsQuery,
   useMyJobsQuery,
   useJobForEditQuery,
   useCreateJobMutation,

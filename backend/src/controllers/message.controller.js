@@ -108,6 +108,7 @@ export const getThread = asyncHandler(async (req, res) => {
   const messages = await Message.find({ application: app._id })
     .sort({ createdAt: 1 })
     .limit(500);
+  // mark everything addressed to me as read, then tell the people who wrote it so they see "Seen" live
   const unreadFilter = {
     application: app._id,
     recipient: req.user._id,
@@ -169,7 +170,7 @@ export const sendMessage = asyncHandler(async (req, res) => {
     body: req.body.body,
   });
   emitToUser(recipientId, "message", msg.toJSON());
-  emitToUser(req.user._id, "message", msg.toJSON()); // sender's other tabs stay in sync
+  emitToUser(req.user._id, "message", msg.toJSON()); // keeps the sender's other tabs/devices in sync
   await notify({
     recipient: recipientId,
     sender: req.user._id,

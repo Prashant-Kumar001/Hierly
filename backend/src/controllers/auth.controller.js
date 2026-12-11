@@ -58,13 +58,11 @@ export const signup = asyncHandler(async (req, res) => {
   } // unverified re-signup: refresh details
   else user = new User({ fullName, email, password, role });
   await startOtp(user);
-  res
-    .status(201)
-    .json({
-      success: true,
-      message: "Account created. Enter the code we emailed you to verify.",
-      data: { email },
-    });
+  res.status(201).json({
+    success: true,
+    message: "Account created. Enter the code we emailed you to verify.",
+    data: { email },
+  });
 });
 
 export const verifyEmail = asyncHandler(async (req, res) => {
@@ -200,7 +198,18 @@ export const logout = asyncHandler(async (req, res) => {
 });
 
 export const forgotPassword = asyncHandler(async (req, res) => {
-  const user = await User.findOne({ email: req.body.email });  if (user && user.isVerified && !user.isBlocked) {
+  const user = await User.findOne({ email: req.body.email });
+
+  if (!user || user.isBlocked) {
+    return res.json({
+      success: true,
+      message:
+        "If an account exists for that email, a reset link has been sent.",
+      code: "RESET_LINK_SENT",
+    });
+  }
+
+  if (user && user.isVerified && !user.isBlocked) {
     const token = randomToken();
     user.passwordReset = {
       tokenHash: hashToken(token),
@@ -216,6 +225,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: "If an account exists for that email, a reset link has been sent.",
+    code: "RESET_LINK_SENT",
   });
 });
 

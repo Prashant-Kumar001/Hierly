@@ -24,7 +24,7 @@ function Conversation({ id, onBack }) {
   const me = useSelector((s) => s.auth.user);
   const { data, isLoading, error } = useThreadQuery(id, {
     pollingInterval: 15000,
-  });
+  }); // polling is only a fallback if the socket is down
   const [send, { isLoading: sending }] = useSendMessageMutation();
   const [text, setText] = useState("");
   const end = useRef(null);
@@ -150,7 +150,7 @@ export default function Messages() {
   const [sp, setSp] = useSearchParams();
   const active = sp.get("app");
   const { data, isLoading, error, refetch } = useThreadsQuery(undefined, {
-    pollingInterval: 15000,
+    pollingInterval: 30000,
   });
   const threads = data?.threads || [];
 
@@ -163,7 +163,7 @@ export default function Messages() {
       {error ? (
         <ErrorState message={rtkErr(error)} onRetry={refetch} />
       ) : (
-        <div className="card grid h-[70vh] min-h-112 overflow-hidden md:grid-cols-[20rem_1fr]">
+        <div className="card grid h-[calc(100dvh-13rem)] min-h-104 overflow-hidden md:grid-cols-[20rem_1fr]">
           <aside
             className={clsx(
               "overflow-y-auto border-line md:border-r",

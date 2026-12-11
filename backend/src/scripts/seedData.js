@@ -15,7 +15,7 @@ import Notification from "../models/Notification.js";
 import Message from "../models/Message.js";
 import AuditLog from "../models/AuditLog.js";
 
-const PASSWORD = "";
+const PASSWORD = "Test@123";
 const RESET = process.argv.includes("--reset");
 const SAMPLE_PDF =
   "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";

@@ -182,7 +182,7 @@ export const Modal = ({ open, onClose, title, children, wide, footer }) => {
         aria-modal="true"
         aria-label={title}
         className={clsx(
-          "flex max-h-[92vh] w-full animate-rise flex-col rounded-t-2xl bg-surface shadow-pop outline-none sm:rounded-2xl",
+          "flex max-h-[92dvh] w-full animate-rise flex-col rounded-t-2xl bg-surface shadow-pop outline-none sm:rounded-2xl",
           wide ? "sm:max-w-4xl" : "sm:max-w-lg",
         )}
       >

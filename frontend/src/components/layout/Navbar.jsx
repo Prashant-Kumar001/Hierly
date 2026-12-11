@@ -86,8 +86,8 @@ export default function Navbar() {
     );
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
+    <header className="sticky top-0 z-30 border-b border-line before:absolute before:inset-0 before:-z-10 before:bg-surface/85 before:backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
         <Link
           to="/"
           className="flex items-center gap-2 font-display text-xl font-bold"
@@ -110,10 +110,10 @@ export default function Navbar() {
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
           <button
             onClick={() => dispatch(toggleTheme())}
-            className="btn-ghost px-2.5"
+            className="btn-ghost hidden px-2.5 sm:inline-flex"
             aria-label="Toggle dark mode"
           >
             <Sun className="hidden h-5 w-5 dark:block" />
@@ -223,6 +223,14 @@ export default function Navbar() {
               {l.label}
             </NavLink>
           ))}
+          <button
+            onClick={() => dispatch(toggleTheme())}
+            className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-muted"
+          >
+            <Sun className="hidden h-4 w-4 dark:block" />
+            <Moon className="h-4 w-4 dark:hidden" />
+            Switch theme
+          </button>
           {!user && (
             <Link
               to="/signup"

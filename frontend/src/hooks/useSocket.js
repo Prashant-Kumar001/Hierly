@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { API_URL, SOCKET_URL } from "../config";
 import { api } from "../api/rtk";
 
+// Is the user looking at this conversation right now?
 const viewingThread = (applicationId) => {
   const { pathname, search } = window.location;
   return (
@@ -14,6 +15,7 @@ const viewingThread = (applicationId) => {
   );
 };
 
+// One authenticated socket while logged in. Realtime events invalidate RTK Query tags so open screens refetch.
 export const useSocket = (userId) => {
   const dispatch = useDispatch();
   useEffect(() => {
@@ -51,6 +53,7 @@ export const useSocket = (userId) => {
         toast("New message", { icon: "💬" });
     });
 
+    // the other person opened the chat, so my messages are now "Seen"
     socket.on("messages-read", ({ application }) => {
       dispatch(
         api.util.invalidateTags([
@@ -60,6 +63,7 @@ export const useSocket = (userId) => {
       );
     });
 
+    // when the socket (re)connects, catch up on anything missed while it was down
     socket.on("connect", () =>
       dispatch(
         api.util.invalidateTags([
@@ -71,6 +75,7 @@ export const useSocket = (userId) => {
       ),
     );
 
+    // access cookie expired: refresh the session (at most every 30s), then reconnect
     socket.on("connect_error", async () => {
       if (Date.now() - lastRefresh < 30000) return;
       lastRefresh = Date.now();

@@ -17,11 +17,11 @@ r.use((_req, res, next) => {
   next();
 });
 
-// Liveness: the process is up (uptime pings, host health check)
+// Liveness: the process is up. Use for uptime pings and the host's health check.
 r.get("/", (_req, res) => res.json({ success: true, ...snapshot() }));
 r.head("/", (_req, res) => res.sendStatus(200));
 
-// Readiness: the database answers a ping, otherwise 503
+// Readiness: the database answers a ping. Returns 503 otherwise.
 r.get("/ready", async (_req, res) => {
   try {
     if (mongoose.connection.readyState !== 1)
