@@ -1,37 +1,69 @@
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
 import User from "../models/User.js";
+import Session from "../models/Session.js";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { parseUA } from "../utils/device.js";
 import { emails } from "../utils/email.js";
 import {
   clearAuthCookies,
   generateOtp,
   hashToken,
   randomToken,
+  refreshTtlMs,
   setAuthCookies,
   signAccessToken,
   signRefreshToken,
 } from "../utils/token.js";
+import { disconnectSession, disconnectUser } from "../sockets/index.js";
 
 const OTP_TTL = 10 * 60 * 1000;
 const OTP_COOLDOWN = 60 * 1000;
-
-const issueSession = async (user, res) => {
-  const access = signAccessToken(user);
-  const refresh = signRefreshToken(user);
-  await User.updateOne(
-    { _id: user._id },
-    {
-      $push: { refreshTokens: { $each: [hashToken(refresh)], $slice: -5 } },
-      $set: { lastLoginAt: new Date() },
-    },
-  );
-  setAuthCookies(res, access, refresh);
-};
+const MAX_SESSIONS = 10;
+const ROTATION_GRACE_MS = 60 * 1000; // parallel tabs may present the previous refresh token right after a rotation
 
 const publicUser = (id) =>
   User.findById(id).populate("company", "name logoUrl isVerified");
+
+// ---- sessions -----------------------------------------------------------------------------------------
+const startSession = async (user, req, res) => {
+  const ua = req.get("user-agent") || "";
+  const session = await Session.create({
+    user: user._id,
+    tokenHash: "pending",
+    userAgent: ua.slice(0, 300),
+    ...parseUA(ua),
+    ip: req.ip,
+    expiresAt: new Date(Date.now() + refreshTtlMs),
+  });
+  const refresh = signRefreshToken(user, session._id);
+  session.tokenHash = hashToken(refresh);
+  await session.save();
+  setAuthCookies(res, signAccessToken(user, session._id), refresh);
+  User.updateOne({ _id: user._id }, { lastLoginAt: new Date() }).catch(
+    () => {},
+  );
+
+  // keep the list tidy: drop the oldest sessions beyond the cap
+  const extra = await Session.find({ user: user._id })
+    .sort({ lastUsedAt: -1 })
+    .skip(MAX_SESSIONS)
+    .select("_id");
+  if (extra.length) {
+    await Session.deleteMany({ _id: { $in: extra.map((s) => s._id) } });
+    extra.forEach((s) => disconnectSession(s._id));
+  }
+  return session;
+};
+
+const endSessions = async (filter) => {
+  const sessions = await Session.find(filter).select("_id");
+  if (!sessions.length) return 0;
+  await Session.deleteMany({ _id: { $in: sessions.map((s) => s._id) } });
+  sessions.forEach((s) => disconnectSession(s._id));
+  return sessions.length;
+};
 
 const startOtp = async (user) => {
   const otp = generateOtp();
@@ -45,6 +77,7 @@ const startOtp = async (user) => {
   await emails.otp(user.email, user.fullName, otp);
 };
 
+// ---- signup / verify / login --------------------------------------------------------------------------
 export const signup = asyncHandler(async (req, res) => {
   const { fullName, email, password, role } = req.body;
   let user = await User.findOne({ email }).select("+emailOtp");
@@ -53,16 +86,17 @@ export const signup = asyncHandler(async (req, res) => {
       "An account with this email already exists",
       "EMAIL_TAKEN",
     );
-  if (user) {
-    Object.assign(user, { fullName, password, role });
-  } // unverified re-signup: refresh details
+  if (user)
+    Object.assign(user, { fullName, password, role }); // unverified re-signup: refresh details
   else user = new User({ fullName, email, password, role });
   await startOtp(user);
-  res.status(201).json({
-    success: true,
-    message: "Account created. Enter the code we emailed you to verify.",
-    data: { email },
-  });
+  res
+    .status(201)
+    .json({
+      success: true,
+      message: "Account created. Enter the code we emailed you to verify.",
+      data: { email },
+    });
 });
 
 export const verifyEmail = asyncHandler(async (req, res) => {
@@ -90,7 +124,7 @@ export const verifyEmail = asyncHandler(async (req, res) => {
   user.isVerified = true;
   user.emailOtp = undefined;
   await user.save();
-  await issueSession(user, res);
+  await startSession(user, req, res);
   res.json({
     success: true,
     message: "Email verified",
@@ -139,44 +173,62 @@ export const login = asyncHandler(async (req, res) => {
       "Please verify your email first",
       "EMAIL_NOT_VERIFIED",
     );
-  await issueSession(user, res);
+  await startSession(user, req, res);
   res.json({ success: true, data: { user: await publicUser(user._id) } });
 });
 
-// Refresh-token rotation with reuse detection
+// ---- refresh (rotation + reuse detection) -------------------------------------------------------------
 export const refresh = asyncHandler(async (req, res) => {
   const token = req.cookies?.refreshToken;
   if (!token) throw ApiError.unauthorized("No refresh token", "NO_REFRESH");
+  const fail = (
+    msg = "Session expired, please log in again",
+    code = "REFRESH_INVALID",
+  ) => {
+    clearAuthCookies(res);
+    return ApiError.unauthorized(msg, code);
+  };
+
   let payload;
   try {
     payload = jwt.verify(token, env.JWT_REFRESH_SECRET);
   } catch {
-    clearAuthCookies(res);
-    throw ApiError.unauthorized(
-      "Session expired, please log in again",
-      "REFRESH_INVALID",
-    );
+    throw fail();
   }
+  if (!payload.sid) throw fail();
 
-  const user = await User.findById(payload.id).select("+refreshTokens");
-  if (!user || user.isBlocked) {
-    clearAuthCookies(res);
-    throw ApiError.unauthorized("Session invalid", "REFRESH_INVALID");
-  }
+  const session = await Session.findOne({ _id: payload.sid, user: payload.id });
+  if (!session) throw fail("This device was signed out", "SESSION_REVOKED");
 
   const hashed = hashToken(token);
-  if (!user.refreshTokens.includes(hashed)) {
-    // token reuse => assume theft, revoke every session
-    user.refreshTokens = [];
-    await user.save();
-    clearAuthCookies(res);
-    throw ApiError.unauthorized(
-      "Session invalid, please log in again",
-      "REFRESH_REUSED",
-    );
+  const isCurrent = session.tokenHash === hashed;
+  const isRecentPrev =
+    session.prevTokenHash === hashed &&
+    session.rotatedAt &&
+    Date.now() - session.rotatedAt.getTime() < ROTATION_GRACE_MS;
+  if (!isCurrent && !isRecentPrev) {
+    // an old token was replayed: assume theft and end every session
+    await endSessions({ user: payload.id });
+    throw fail("Session invalid, please log in again", "REFRESH_REUSED");
   }
-  await User.updateOne({ _id: user._id }, { $pull: { refreshTokens: hashed } });
-  await issueSession(user, res);
+
+  const user = await User.findById(payload.id);
+  if (!user || user.isBlocked) {
+    await session.deleteOne();
+    throw fail("Session invalid", "REFRESH_INVALID");
+  }
+
+  const next = signRefreshToken(user, session._id);
+  Object.assign(session, {
+    prevTokenHash: session.tokenHash,
+    rotatedAt: new Date(),
+    tokenHash: hashToken(next),
+    lastUsedAt: new Date(),
+    ip: req.ip,
+    expiresAt: new Date(Date.now() + refreshTtlMs),
+  });
+  await session.save();
+  setAuthCookies(res, signAccessToken(user, session._id), next);
   res.json({ success: true, data: { user: await publicUser(user._id) } });
 });
 
@@ -184,31 +236,22 @@ export const logout = asyncHandler(async (req, res) => {
   const token = req.cookies?.refreshToken;
   if (token) {
     try {
-      const { id } = jwt.verify(token, env.JWT_REFRESH_SECRET);
-      await User.updateOne(
-        { _id: id },
-        { $pull: { refreshTokens: hashToken(token) } },
-      );
+      const { sid, id } = jwt.verify(token, env.JWT_REFRESH_SECRET);
+      if (sid) {
+        await Session.deleteOne({ _id: sid, user: id });
+        disconnectSession(sid);
+      }
     } catch {
-      /* ignore */
+      /* already invalid */
     }
   }
   clearAuthCookies(res);
   res.json({ success: true, message: "Logged out" });
 });
 
+// ---- password flows -----------------------------------------------------------------------------------
 export const forgotPassword = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email: req.body.email });
-
-  if (!user || user.isBlocked) {
-    return res.json({
-      success: true,
-      message:
-        "If an account exists for that email, a reset link has been sent.",
-      code: "RESET_LINK_SENT",
-    });
-  }
-
   if (user && user.isVerified && !user.isBlocked) {
     const token = randomToken();
     user.passwordReset = {
@@ -225,7 +268,6 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     message: "If an account exists for that email, a reset link has been sent.",
-    code: "RESET_LINK_SENT",
   });
 });
 
@@ -233,7 +275,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   const user = await User.findOne({
     "passwordReset.tokenHash": hashToken(req.params.token),
     "passwordReset.expiresAt": { $gt: new Date() },
-  }).select("+passwordReset +refreshTokens");
+  }).select("+passwordReset");
   if (!user)
     throw ApiError.badRequest(
       "Reset link is invalid or has expired",
@@ -241,34 +283,84 @@ export const resetPassword = asyncHandler(async (req, res) => {
     );
   user.password = req.body.password;
   user.passwordReset = undefined;
-  user.refreshTokens = [];
   await user.save();
+  await endSessions({ user: user._id }); // a reset signs out every device
   clearAuthCookies(res);
   res.json({ success: true, message: "Password updated. You can log in now." });
 });
 
 export const changePassword = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user._id).select(
-    "+password +refreshTokens",
-  );
+  const user = await User.findById(req.user._id).select("+password");
   if (!(await user.comparePassword(req.body.currentPassword)))
     throw ApiError.badRequest(
       "Current password is incorrect",
       "WRONG_PASSWORD",
     );
   user.password = req.body.newPassword;
-  user.refreshTokens = [];
   await user.save();
-  await issueSession(user, res); // keep this device logged in, revoke the rest
-  res.json({ success: true, message: "Password changed" });
+  const ended = await endSessions({ user: user._id, _id: { $ne: req.sid } }); // keep this device, sign out the rest
+  res.json({
+    success: true,
+    message: ended
+      ? `Password changed. ${ended} other device${ended > 1 ? "s were" : " was"} signed out.`
+      : "Password changed",
+  });
 });
 
 export const me = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { user: await publicUser(req.user._id) } });
 });
 
+// ---- device management --------------------------------------------------------------------------------
+export const listSessions = asyncHandler(async (req, res) => {
+  const sessions = await Session.find({ user: req.user._id })
+    .sort({ lastUsedAt: -1 })
+    .select("-tokenHash -prevTokenHash -userAgent")
+    .lean();
+  res.json({
+    success: true,
+    data: {
+      sessions: sessions.map((s) => ({
+        ...s,
+        current: String(s._id) === String(req.sid),
+      })),
+    },
+  });
+});
+
+export const revokeSession = asyncHandler(async (req, res) => {
+  const session = await Session.findOneAndDelete({
+    _id: req.params.id,
+    user: req.user._id,
+  });
+  if (!session) throw ApiError.notFound("Session not found");
+  disconnectSession(session._id);
+  const current = String(session._id) === String(req.sid);
+  if (current) clearAuthCookies(res);
+  res.json({
+    success: true,
+    message: current ? "Signed out of this device" : "Device signed out",
+    data: { current },
+  });
+});
+
+export const revokeOtherSessions = asyncHandler(async (req, res) => {
+  const ended = await endSessions({
+    user: req.user._id,
+    _id: { $ne: req.sid },
+  });
+  res.json({
+    success: true,
+    message: ended
+      ? `Signed out of ${ended} other device${ended > 1 ? "s" : ""}`
+      : "No other devices were signed in",
+    data: { ended },
+  });
+});
+
 export const logoutAll = asyncHandler(async (req, res) => {
-  await User.updateOne({ _id: req.user._id }, { $set: { refreshTokens: [] } });
+  await endSessions({ user: req.user._id });
+  disconnectUser(req.user._id);
   clearAuthCookies(res);
   res.json({ success: true, message: "Logged out of all devices" });
 });

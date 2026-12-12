@@ -3,7 +3,7 @@ import * as c from "../controllers/auth.controller.js";
 import { protect } from "../middleware/auth.js";
 import { authLimiter, otpLimiter } from "../middleware/rateLimit.js";
 import { validate } from "../middleware/validate.js";
-import { auth as v } from "../validators/index.js";
+import { auth as v, idParam } from "../validators/index.js";
 
 const r = Router();
 r.post("/signup", authLimiter, validate({ body: v.signup }), c.signup);
@@ -36,5 +36,13 @@ r.post(
   c.changePassword,
 );
 r.post("/logout-all", protect, c.logoutAll);
+r.get("/sessions", protect, c.listSessions);
+r.post("/sessions/revoke-others", protect, c.revokeOtherSessions);
+r.delete(
+  "/sessions/:id",
+  protect,
+  validate({ params: idParam }),
+  c.revokeSession,
+);
 r.get("/me", protect, c.me);
 export default r;

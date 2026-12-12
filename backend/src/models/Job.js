@@ -42,10 +42,9 @@ const jobSchema = new Schema(
   { timestamps: true }
 );
 
-jobSchema.pre('validate', function (next) {
+jobSchema.pre('validate', function () {
   const { min, max } = this.salaryRange || {};
   if (min != null && max != null && max < min) this.invalidate('salaryRange.max', 'Maximum salary must be greater than or equal to minimum');
-  next();
 });
 
 // Full-text search (weighted)

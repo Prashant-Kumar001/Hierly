@@ -27,9 +27,12 @@ const baseQuery = async (args, api, extra) => {
     }
     result = await raw(args, api, extra);
   }
+  // signed out from another device, or the account was blocked: drop the local session right away
   if (
-    result.error?.status === 403 &&
-    result.error.data?.code === "ACCOUNT_BLOCKED"
+    (result.error?.status === 401 &&
+      ["SESSION_REVOKED", "TOKEN_INVALID"].includes(code)) ||
+    (result.error?.status === 403 &&
+      result.error.data?.code === "ACCOUNT_BLOCKED")
   )
     api.dispatch(clearUser());
   return result;
@@ -87,6 +90,7 @@ export const api = createApi({
     "Interviews",
     "Audit",
     "Admin",
+    "Sessions",
   ],
   keepUnusedDataFor: 120,
   refetchOnReconnect: true,
@@ -141,12 +145,20 @@ export const api = createApi({
         method: "POST",
         body: { password },
       })),
-      changePassword: m((body) => ({
-        url: "/auth/change-password",
-        method: "POST",
-        body,
-      })),
+      changePassword: m(
+        (body) => ({ url: "/auth/change-password", method: "POST", body }),
+        ["Sessions"],
+      ),
       logoutAllDevices: m(() => ({ url: "/auth/logout-all", method: "POST" })),
+      sessions: q(() => "/auth/sessions", ["Sessions"]),
+      revokeSession: m(
+        (id) => ({ url: `/auth/sessions/${id}`, method: "DELETE" }),
+        ["Sessions"],
+      ),
+      revokeOtherSessions: m(
+        () => ({ url: "/auth/sessions/revoke-others", method: "POST" }),
+        ["Sessions"],
+      ),
 
       // ---------- user ----------
       updateProfile: m(
@@ -476,6 +488,9 @@ export const {
   useResetPasswordMutation,
   useChangePasswordMutation,
   useLogoutAllDevicesMutation,
+  useSessionsQuery,
+  useRevokeSessionMutation,
+  useRevokeOtherSessionsMutation,
   useUpdateProfileMutation,
   useUploadResumeMutation,
   useDeleteResumeMutation,

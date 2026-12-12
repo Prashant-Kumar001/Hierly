@@ -8,6 +8,7 @@ import notifications from "./notification.routes.js";
 import analytics from "./analytics.routes.js";
 import admin from "./admin.routes.js";
 import messages from "./message.routes.js";
+import files from "./file.routes.js";
 
 const r = Router();
 r.use("/auth", auth);
@@ -18,5 +19,6 @@ r.use("/applications", applications);
 r.use("/notifications", notifications);
 r.use("/analytics", analytics);
 r.use("/messages", messages);
+r.use("/files", files);
 r.use("/admin", admin);
 export default r;

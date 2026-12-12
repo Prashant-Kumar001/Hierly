@@ -4,6 +4,7 @@ import { io } from "socket.io-client";
 import toast from "react-hot-toast";
 import { API_URL, SOCKET_URL } from "../config";
 import { api } from "../api/rtk";
+import { clearUser } from "../features/authSlice";
 
 // Is the user looking at this conversation right now?
 const viewingThread = (applicationId) => {
@@ -85,6 +86,7 @@ export const useSocket = (userId) => {
           credentials: "include",
         });
         if (r.ok) socket.connect();
+        else if (r.status === 401) dispatch(clearUser()); // this device was signed out elsewhere
       } catch {
         /* offline */
       }

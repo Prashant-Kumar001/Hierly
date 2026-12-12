@@ -3,14 +3,133 @@ import { env } from "../config/env.js";
 const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
 
 const layout = (title, body) => `
-<div style="font-family:Segoe UI,Arial,sans-serif;background:#f3f5f9;padding:24px">
-  <div style="max-width:560px;margin:auto;background:#fff;border-radius:12px;padding:32px;color:#0f172a">
-    <h2 style="margin:0 0 16px;color:#2646e8">${title}</h2>${body}
-    <p style="margin-top:32px;font-size:12px;color:#64748b">
-      You are receiving this email because of activity on your Hirely account.
-    </p>
-  </div>
-</div>`;
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="
+  margin:0;
+  padding:0;
+  background-color:#f4f6fb;
+  font-family:Arial,Helvetica,sans-serif;
+">
+  <table width="100%" cellpadding="0" cellspacing="0"
+    style="background-color:#f4f6fb;padding:40px 16px;">
+    <tr>
+      <td align="center">
+
+        <table width="100%" cellpadding="0" cellspacing="0"
+          style="
+            max-width:520px;
+            background:#ffffff;
+            border-radius:16px;
+            overflow:hidden;
+            border:1px solid #e8ebf2;
+          ">
+
+          <!-- Header -->
+          <tr>
+            <td style="padding:28px 36px;border-bottom:1px solid #f0f1f5;">
+              <h1 style="
+                margin:0;
+                font-size:25px;
+                font-weight:800;
+                letter-spacing:-1px;
+                color:#3155e7;
+              ">
+                Hirely<span style="color:#111827;">.</span>
+              </h1>
+              <p style="
+                margin:6px 0 0;
+                color:#94a3b8;
+                font-size:12px;
+                letter-spacing:1.5px;
+                text-transform:uppercase;
+              ">
+                Your career starts here
+              </p>
+            </td>
+          </tr>
+
+          <!-- Main Content -->
+          <tr>
+            <td style="padding:36px;">
+
+              <div style="
+                width:48px;
+                height:48px;
+                line-height:48px;
+                text-align:center;
+                background:#eef2ff;
+                border-radius:12px;
+                font-size:23px;
+                margin-bottom:24px;
+              ">
+                ✉
+              </div>
+
+              <h2 style="
+                margin:0 0 14px;
+                font-size:25px;
+                line-height:1.3;
+                color:#111827;
+                letter-spacing:-0.5px;
+              ">
+                ${title}
+              </h2>
+
+              ${body}
+
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="
+              padding:24px 36px;
+              background:#fafbfe;
+              border-top:1px solid #eef0f5;
+            ">
+              <p style="
+                margin:0 0 8px;
+                color:#475569;
+                font-size:13px;
+                font-weight:600;
+              ">
+                The Hirely Team
+              </p>
+
+              <p style="
+                margin:0;
+                color:#94a3b8;
+                font-size:12px;
+                line-height:1.7;
+              ">
+                You received this email because someone used
+                this email address to access a Hirely account.
+                If this wasn't you, you can safely ignore this email.
+              </p>
+
+              <p style="
+                margin:18px 0 0;
+                color:#cbd5e1;
+                font-size:11px;
+              ">
+                © ${new Date().getFullYear()} Hirely. All rights reserved.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+`;
 
 const button = (href, label) =>
   `<p><a href="${href}" style="display:inline-block;background:#2646e8;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${label}</a></p>`;
@@ -20,7 +139,6 @@ export const sendEmail = async ({ to, subject, html }) => {
     console.error("Brevo configuration is missing.");
     return;
   }
-
 
   try {
     const response = await fetch(BREVO_API_URL, {
@@ -60,13 +178,91 @@ export const emails = {
     sendEmail({
       to,
       subject: "Verify your email",
-      html: layout(
-        "Verify your email",
-        `<p>Hi ${name},</p>
-         <p>Your verification code is:</p>
-         <p style="font-size:32px;letter-spacing:8px;font-weight:700">${otp}</p>
-         <p>It expires in 10 minutes.</p>`,
-      ),
+     
+html: layout(
+  "Verify your email address",
+  `
+    <p style="
+      margin:0 0 12px;
+      font-size:15px;
+      color:#334155;
+      line-height:1.7;
+    ">
+      Hi <strong style="color:#0f172a;">${name}</strong>,
+    </p>
+
+    <p style="
+      margin:0 0 24px;
+      font-size:14px;
+      color:#64748b;
+      line-height:1.7;
+    ">
+      Welcome to Hirely! We're excited to have you on board.
+      To complete your registration, please verify your
+      email address using the code below.
+    </p>
+
+    <!-- OTP Box -->
+    <div style="
+      background:#f5f7ff;
+      border:1px solid #dfe5ff;
+      border-radius:12px;
+      padding:24px 16px;
+      text-align:center;
+      margin:0 0 22px;
+    ">
+      <p style="
+        margin:0 0 12px;
+        color:#64748b;
+        font-size:12px;
+        font-weight:600;
+        letter-spacing:1.5px;
+        text-transform:uppercase;
+      ">
+        Your verification code
+      </p>
+
+      <p style="
+        margin:0;
+        color:#3155e7;
+        font-size:34px;
+        font-weight:800;
+        letter-spacing:10px;
+      ">
+        ${otp}
+      </p>
+    </div>
+
+    <p style="
+      margin:0 0 20px;
+      font-size:13px;
+      color:#64748b;
+      line-height:1.7;
+    ">
+      <strong style="color:#334155;">⏱ Expires in 10 minutes.</strong>
+      Please enter this code to verify your email.
+    </p>
+
+    <div style="
+      padding:14px;
+      background:#fff8ed;
+      border-radius:8px;
+      border:1px solid #ffebc7;
+    ">
+      <p style="
+        margin:0;
+        color:#9a6700;
+        font-size:12px;
+        line-height:1.6;
+      ">
+        <strong>Security tip:</strong> Never share this code
+        with anyone. Hirely will never ask you to share
+        your verification code.
+      </p>
+    </div>
+  `
+),
+
     }),
 
   resetPassword: (to, name, link) =>

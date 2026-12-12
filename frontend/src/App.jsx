@@ -19,7 +19,7 @@ function useTheme() {
 
 export default function App() {
   const user = useSelector((s) => s.auth.user);
-  const { isSuccess, isError } = useMeQuery(); // validates the cookie session on load
+  const { isSuccess, isError } = useMeQuery(); 
   const [booted, setBooted] = useState(false);
   useEffect(() => { if (isSuccess || isError) setBooted(true); }, [isSuccess, isError]);
   useTheme();

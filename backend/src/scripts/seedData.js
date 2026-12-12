@@ -14,11 +14,44 @@ import Application from "../models/Application.js";
 import Notification from "../models/Notification.js";
 import Message from "../models/Message.js";
 import AuditLog from "../models/AuditLog.js";
+import Resume from "../models/Resume.js";
+import { resumePath } from "../services/resumes.js";
 
-const PASSWORD = "Test@123";
+const PASSWORD = "Password@123";
 const RESET = process.argv.includes("--reset");
-const SAMPLE_PDF =
-  "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
+
+// Builds a small but valid one-page PDF so the resume viewer has something real to show
+const makePdf = (title, lines) => {
+  const esc = (s) =>
+    String(s)
+      .replace(/[^\x20-\x7e]/g, "")
+      .replace(/[\\()]/g, "\\$&");
+  const content = [
+    "BT",
+    "/F1 22 Tf",
+    "56 780 Td",
+    `(${esc(title)}) Tj`,
+    "/F1 11 Tf",
+    ...lines.flatMap((l) => ["0 -22 Td", `(${esc(l)}) Tj`]),
+    "ET",
+  ].join("\n");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objs.map((o, i) => {
+    const at = Buffer.byteLength(pdf);
+    pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return at;
+  });
+  const xref = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(pdf, "latin1");
+};
 
 // deterministic pseudo-random so every run produces the same dataset
 let seed = 20240607;
@@ -1077,8 +1110,6 @@ async function main() {
               endYear: s.edu[4],
             },
           ],
-          resumeUrl: SAMPLE_PDF,
-          resumeOriginalName: `${s.fullName.replace(/\s+/g, "_")}_Resume.pdf`,
           socialLinks: {
             linkedin: `https://linkedin.com/in/${s.email.split("@")[0].replace(/\./g, "-")}`,
           },
@@ -1086,7 +1117,39 @@ async function main() {
       }),
     );
   }
-  log(`Created ${seekers.length} job seekers`);
+  // real PDF resumes stored in the database (served through the authenticated /files endpoint)
+  for (const [i, s] of seekers.entries()) {
+    const d = SEEKERS[i];
+    const data = makePdf(s.fullName, [
+      d.headline,
+      `${d.location}  |  ${s.email}`,
+      "",
+      "SKILLS",
+      d.skills.join(", "),
+      "",
+      "EXPERIENCE",
+      ...(d.exp.length
+        ? d.exp.map((e) => `${e.title} at ${e.company}`)
+        : ["Fresher"]),
+      "",
+      "EDUCATION",
+      `${d.edu[0]} ${d.edu[1]}, ${d.edu[2]} (${d.edu[3]}-${d.edu[4]})`,
+    ]);
+    const doc = await Resume.create({
+      owner: s._id,
+      filename: `${s.fullName.replace(/\s+/g, "_")}_Resume.pdf`,
+      size: data.length,
+      data,
+    });
+    Object.assign(s.profile, {
+      resumeUrl: resumePath(doc._id),
+      resumeOriginalName: doc.filename,
+      resumeSize: doc.size,
+      resumeUpdatedAt: new Date(),
+    });
+    await s.save();
+  }
+  log(`Created ${seekers.length} job seekers with resumes`);
 
   // ---- jobs
   const jobs = [];
