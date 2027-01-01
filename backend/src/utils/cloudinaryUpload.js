@@ -13,7 +13,7 @@ export const uploadBuffer = (buffer, { folder, resourceType = 'image', publicId,
 
 // Resume PDFs are stored as raw files so they can be opened inline via iframe.
 export const uploadResumeBuffer = (buffer, ownerId) =>
-  uploadBuffer(buffer, { folder: 'jobportal/resumes', resourceType: 'raw', publicId: `${ownerId}-${Date.now()}.pdf` });
+  uploadBuffer(buffer, { folder: 'jobportal/resumes', resourceType: 'auto', publicId: `${ownerId}-${Date.now()}.pdf` });
 export const uploadAvatarBuffer = (buffer, ownerId) =>
   uploadBuffer(buffer, { folder: 'jobportal/avatars', publicId: String(ownerId), transformation: [{ width: 400, height: 400, crop: 'fill', gravity: 'auto' }] });
 export const uploadLogoBuffer = (buffer, companyId) =>
